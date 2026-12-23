@@ -1,0 +1,4 @@
+key,kind,statement
+REQ-10,requirement,The catalog API shall list active projects for the current organization.
+REQ-11,requirement,The catalog API shall deny cross-organization project reads.
+BR-4,business_rule,Archived projects remain readable to owners.

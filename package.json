@@ -1,0 +1,25 @@
+{
+  "name": "devintel",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Engineering intelligence platform",
+  "packageManager": "pnpm@9.15.9",
+  "engines": {
+    "node": ">=22",
+    "pnpm": ">=9"
+  },
+  "scripts": {
+    "dev": "pnpm --parallel --filter @devintel/web --filter @devintel/worker dev",
+    "build": "pnpm --filter @devintel/worker --filter @devintel/web build",
+    "lint": "pnpm -r --filter !devintel lint",
+    "typecheck": "pnpm -r --filter !devintel typecheck",
+    "test": "pnpm -r --filter !devintel test",
+    "test:e2e": "pnpm --filter @devintel/web test:e2e",
+    "format": "prettier --write ."
+  },
+  "devDependencies": {
+    "prettier": "^3.6.2",
+    "turbo": "^2.6.3",
+    "typescript": "^5.9.3"
+  }
+}

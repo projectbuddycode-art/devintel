@@ -1,0 +1,35 @@
+{
+  "name": "@devintel/worker",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "tsup",
+    "start": "node dist/index.js",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@devintel/ai": "workspace:*",
+    "@devintel/alignment": "workspace:*",
+    "@devintel/copilot": "workspace:*",
+    "@devintel/database": "workspace:*",
+    "@devintel/github": "workspace:*",
+    "@devintel/health": "workspace:*",
+    "@devintel/prd": "workspace:*",
+    "@devintel/types": "workspace:*",
+    "bullmq": "^5.63.0",
+    "zod": "^4.1.12"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "eslint": "^9.39.1",
+    "tsup": "^8.5.0",
+    "tsx": "^4.20.6",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.46.2",
+    "vitest": "^3.2.4"
+  }
+}

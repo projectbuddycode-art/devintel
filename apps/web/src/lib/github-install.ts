@@ -1,0 +1,131 @@
+import {
+  createGithubAppClient,
+  parseInstallState,
+  type GithubAppClient,
+  type GithubAppEnv,
+} from "@devintel/github";
+import { persistGithubInstallation, supabaseGithubEnabled } from "@/lib/github-supabase";
+import {
+  assertProjectOrganizationAccess,
+  persistLocalInstallation,
+} from "@/lib/github-store";
+import { logger } from "@/lib/logger";
+import { projectPath } from "@/lib/routes";
+import type { WorkspaceSnapshot } from "@/lib/workspace";
+
+export type GithubSetupResult =
+  | { kind: "redirect"; location: string }
+  | { kind: "error"; location: string };
+
+export function githubSetupRedirect(origin: string, path: string, code: string): string {
+  const url = new URL(path, origin);
+  url.searchParams.set("github", code);
+  return url.toString();
+}
+
+export async function completeGithubAppSetup(input: {
+  origin: string;
+  stateValue: string | null;
+  installationId: string | null;
+  setupAction: string | null;
+  env: GithubAppEnv;
+  workspace: WorkspaceSnapshot;
+  client?: GithubAppClient;
+}): Promise<GithubSetupResult> {
+  if (!input.installationId && input.setupAction) {
+    return {
+      kind: "redirect",
+      location: githubSetupRedirect(input.origin, "/settings", "cancelled"),
+    };
+  }
+  if (!input.stateValue || !input.installationId) {
+    return {
+      kind: "redirect",
+      location: githubSetupRedirect(input.origin, "/settings", "invalid-callback"),
+    };
+  }
+
+  const parsed = parseInstallState(input.stateValue, input.env.clientSecret);
+  if (!parsed.ok) {
+    return {
+      kind: "redirect",
+      location: githubSetupRedirect(input.origin, "/settings", "invalid-state"),
+    };
+  }
+
+  const access = assertProjectOrganizationAccess(parsed.state.projectId, parsed.state.organizationId);
+  if (!access.ok) {
+    logger.warn("github.install_membership_denied", {
+      organizationId: parsed.state.organizationId,
+      projectId: parsed.state.projectId,
+    });
+    return {
+      kind: "redirect",
+      location: githubSetupRedirect(input.origin, "/settings", "unauthorized"),
+    };
+  }
+  if (input.workspace.organization.id !== parsed.state.organizationId) {
+    return {
+      kind: "redirect",
+      location: githubSetupRedirect(input.origin, "/settings", "unauthorized"),
+    };
+  }
+
+  const client = input.client ?? createGithubAppClient(input.env);
+  try {
+    const installation = await client.getInstallation(input.installationId);
+    if (String(installation.id) !== input.installationId) {
+      return {
+        kind: "redirect",
+        location: githubSetupRedirect(input.origin, "/settings", "invalid-installation"),
+      };
+    }
+
+    const persisted = persistLocalInstallation({
+      organizationId: parsed.state.organizationId,
+      installationId: input.installationId,
+      accountLogin: installation.accountLogin,
+      accountType: installation.accountType,
+      repositorySelection: installation.repositorySelection,
+      githubCreatedAt: installation.createdAt,
+    });
+    if (!persisted.ok) {
+      return {
+        kind: "redirect",
+        location: githubSetupRedirect(input.origin, projectPath(parsed.state.projectId, "repository"), "conflict"),
+      };
+    }
+
+    if (supabaseGithubEnabled()) {
+      await persistGithubInstallation({
+        organizationId: parsed.state.organizationId,
+        installationId: input.installationId,
+        accountLogin: installation.accountLogin,
+        accountType: installation.accountType,
+        repositorySelection: installation.repositorySelection,
+        githubCreatedAt: installation.createdAt,
+      });
+    }
+
+    logger.info("github.install_completed", {
+      organizationId: parsed.state.organizationId,
+      projectId: parsed.state.projectId,
+      installationId: input.installationId,
+    });
+    return {
+      kind: "redirect",
+      location: githubSetupRedirect(
+        input.origin,
+        projectPath(parsed.state.projectId, "repository"),
+        "installed",
+      ),
+    };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "GitHub installation lookup failed.";
+    logger.error("github.install_lookup_failed", { error: message });
+    return {
+      kind: "error",
+      location: githubSetupRedirect(input.origin, "/settings", "install-error"),
+    };
+  }
+}

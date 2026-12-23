@@ -1,0 +1,45 @@
+# dependencies
+node_modules
+.pnpm-store
+
+# next
+.next
+out
+
+# build
+dist
+coverage
+*.tsbuildinfo
+next-env.d.ts
+
+# env
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# turbo
+.turbo
+
+# logs
+npm-debug.log*
+pnpm-debug.log*
+*.log
+
+# os
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# ide
+.vscode/*
+!.vscode/extensions.json
+.idea
+
+# supabase
+packages/database/supabase/.temp
+packages/database/supabase/.branches
+
+# test
+test-results
+playwright-report
