@@ -4,6 +4,7 @@ const dateFormatter = new Intl.DateTimeFormat("en-US", {
   month: "short",
   day: "numeric",
   year: "numeric",
+  timeZone: "UTC",
 });
 
 export function formatDate(value: string): string {
@@ -15,6 +16,8 @@ const dateTimeFormatter = new Intl.DateTimeFormat("en-US", {
   day: "numeric",
   hour: "numeric",
   minute: "2-digit",
+  timeZone: "UTC",
+  timeZoneName: "short",
 });
 
 export function formatDateTime(value: string): string {
