@@ -45,3 +45,5 @@ supabase/.branches
 # test
 test-results
 playwright-report
+.vercel
+.env*

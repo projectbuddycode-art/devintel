@@ -45,10 +45,10 @@ export default function Hyperspeed({
   background = 'transparent',
   interactive = true,
   boosting = false,
-  onBoostStart,
-  onBoostEnd,
+  onBoostStart = undefined,
+  onBoostEnd = undefined,
   className = '',
-  style,
+  style = undefined,
 }) {
   const containerRef = useRef(null);
 
