@@ -65,11 +65,18 @@ export async function completeGithubAppSetup(input: {
   }
 
   if (!input.stateValue) {
+    const installationId = input.installationId;
+    if (!installationId) {
+      return {
+        kind: "redirect",
+        location: callbackForState(input.origin, input.stateValue, input.env, "invalid-callback"),
+      };
+    }
     const workspaceOrgId = input.workspace.organization.id;
     const client = input.client ?? createGithubAppClient(input.env);
     try {
-      const installation = await client.getInstallation(input.installationId);
-      if (String(installation.id) !== input.installationId) {
+      const installation = await client.getInstallation(installationId);
+      if (String(installation.id) !== installationId) {
         return {
           kind: "redirect",
           location: githubSetupRedirect(input.origin, "/settings", "invalid-installation"),
@@ -77,7 +84,7 @@ export async function completeGithubAppSetup(input: {
       }
       const persisted = persistLocalInstallation({
         organizationId: workspaceOrgId,
-        installationId: input.installationId,
+        installationId,
         accountLogin: installation.accountLogin,
         accountType: installation.accountType,
         repositorySelection: installation.repositorySelection,
@@ -92,7 +99,7 @@ export async function completeGithubAppSetup(input: {
       if (supabaseGithubEnabled()) {
         await persistGithubInstallation({
           organizationId: workspaceOrgId,
-          installationId: input.installationId,
+          installationId,
           accountLogin: installation.accountLogin,
           accountType: installation.accountType,
           repositorySelection: installation.repositorySelection,

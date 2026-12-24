@@ -16,7 +16,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { PATHS } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 
-const Hyperspeed = dynamic(() => import("./hyperspeed").then((module) => module.Hyperspeed), {
+const Hyperspeed = dynamic(() => import("./Hyperspeed"), {
   ssr: false,
   loading: () => <div className="hyperspeed-static-fallback absolute inset-0" aria-hidden="true" />,
 });
