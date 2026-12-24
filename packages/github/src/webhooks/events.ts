@@ -32,6 +32,15 @@ const installationEventSchema = z.object({
   repositories: z.array(repositoryRefSchema).optional(),
 });
 
+const pullRequestSchema = z.object({
+  action: z.string(),
+  installation: z.object({ id: z.number().int() }).optional(),
+  repository: repositoryRefSchema,
+  pull_request: z.object({
+    head: z.object({ sha: z.string().min(1) }),
+  }),
+});
+
 const installationRepositoriesSchema = z.object({
   action: z.string(),
   installation: installationSchema,
@@ -102,6 +111,28 @@ export function planWebhookEvent(event: string, payload: unknown): WebhookPlan {
         externalId: String(repo.id),
         fullName: repo.full_name,
       })),
+    };
+  }
+
+  if (event === "pull_request") {
+    const parsed = pullRequestSchema.safeParse(payload);
+    if (!parsed.success) {
+      return { kind: "ignore", reason: "pull_request payload did not match schema." };
+    }
+    if (!parsed.data.installation) {
+      return { kind: "ignore", reason: "pull_request event has no installation." };
+    }
+    return {
+      kind: "sync",
+      installationId: String(parsed.data.installation.id),
+      repositories: [
+        {
+          externalId: String(parsed.data.repository.id),
+          fullName: parsed.data.repository.full_name,
+        },
+      ],
+      removedRepositories: [],
+      commitSha: parsed.data.pull_request.head.sha,
     };
   }
 

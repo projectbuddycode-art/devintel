@@ -53,6 +53,20 @@ export type StoredInstallation = {
   disconnectedAt: string | null;
 };
 
+export type StoredAnalysisStage = {
+  id: string;
+  stageId: string;
+  status: "pending" | "queued" | "running" | "completed" | "failed" | "skipped" | "not_configured";
+  attempt: number;
+  startedAt: string | null;
+  completedAt: string | null;
+  processedCount: number | null;
+  findingCount: number | null;
+  evidenceCount: number | null;
+  error: string | null;
+  stats: Record<string, unknown>;
+};
+
 export type StoredAnalysis = {
   id: string;
   repositoryId: string;
@@ -71,6 +85,7 @@ export type StoredAnalysis = {
   createdAt: string;
   error: string | null;
   mode: "full" | "incremental" | "skip" | null;
+  stages: StoredAnalysisStage[];
 };
 
 export type StoredWebhookDelivery = {
@@ -490,6 +505,19 @@ export async function indexStoredGithubRepository(input: {
       createdAt: now(),
       error: message,
       mode: null,
+      stages: [{
+        id: id("stage"),
+        stageId: "repository_indexing",
+        status: "failed",
+        attempt: 1,
+        startedAt: now(),
+        completedAt: now(),
+        processedCount: null,
+        findingCount: null,
+        evidenceCount: null,
+        error: message,
+        stats: {},
+      }],
     });
     logger.error("github.index_failed", {
       organizationId: repository.organizationId,
@@ -723,6 +751,12 @@ function persistAnalysisRecord(
     createdAt: now(),
     error: null,
     mode,
+    stages: [
+      { id: id("stage"), stageId: "repository_discovery", status: "completed", attempt: 1, startedAt: now(), completedAt: now(), processedCount: 1, findingCount: null, evidenceCount: null, error: null, stats: { commitSha: analyzed.commitSha } },
+      { id: id("stage"), stageId: "repository_indexing", status: "completed", attempt: 1, startedAt: now(), completedAt: now(), processedCount: analyzed.stats.indexedCount, findingCount: null, evidenceCount: null, error: null, stats: {} },
+      { id: id("stage"), stageId: "repository_analysis", status: "completed", attempt: 1, startedAt: now(), completedAt: now(), processedCount: analyzed.stats.indexedCount, findingCount: analyzed.stats.evidenceCount, evidenceCount: analyzed.stats.evidenceCount, error: null, stats: {} },
+      { id: id("stage"), stageId: "evidence_persistence", status: "completed", attempt: 1, startedAt: now(), completedAt: now(), processedCount: analyzed.stats.indexedCount, findingCount: analyzed.stats.evidenceCount, evidenceCount: analyzed.stats.evidenceCount, error: null, stats: {} },
+    ],
   };
   state().analyses.push(analysis);
   return analysis;

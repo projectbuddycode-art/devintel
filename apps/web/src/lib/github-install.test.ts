@@ -86,10 +86,14 @@ describe("completeGithubAppSetup", () => {
     expect(result.location).toContain("github=invalid-callback");
   });
 
-  it("treats a setup action without an installation as cancelled", async () => {
+  it("treats a setup action without an installation as cancelled and returns to the project", async () => {
+    const state = createInstallState(
+      { organizationId: LOCAL_ORGANIZATION_ID, projectId },
+      secret,
+    );
     const result = await completeGithubAppSetup({
       origin: "http://localhost:3000",
-      stateValue: null,
+      stateValue: state,
       installationId: null,
       setupAction: "request",
       env,
@@ -97,6 +101,7 @@ describe("completeGithubAppSetup", () => {
       client: mockClient(),
     });
     expect(result.location).toContain("github=cancelled");
+    expect(result.location).toContain(`/projects/${projectId}/repository`);
   });
 
   it("rejects an invalid install state signature", async () => {

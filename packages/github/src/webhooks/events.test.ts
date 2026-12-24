@@ -15,6 +15,20 @@ describe("planWebhookEvent", () => {
     });
   });
 
+  it("turns pull request updates into repository sync plans", () => {
+    const plan = planWebhookEvent("pull_request", {
+      action: "synchronize",
+      repository: { id: 42, full_name: "acme/api" },
+      installation: { id: 9 },
+      pull_request: { head: { sha: "pr-head-123" } },
+    });
+    expect(plan).toMatchObject({
+      kind: "sync",
+      installationId: "9",
+      commitSha: "pr-head-123",
+    });
+  });
+
   it("ignores ping and unknown events", () => {
     expect(planWebhookEvent("ping", {})).toEqual({ kind: "ignore", reason: "ping" });
     expect(planWebhookEvent("star", {}).kind).toBe("ignore");

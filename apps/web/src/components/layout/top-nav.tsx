@@ -3,16 +3,7 @@
 import { AppSidebar } from "@/components/layout/sidebar";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   Sheet,
@@ -22,8 +13,8 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
-import { signOut } from "@/lib/auth-actions";
 import { PATHS } from "@/lib/routes";
+import { cn } from "@/lib/utils";
 import type { IntegrationState } from "@devintel/types";
 import { MenuIcon } from "lucide-react";
 import Link from "next/link";
@@ -33,10 +24,9 @@ import { useState, type FormEvent } from "react";
 type TopNavProps = {
   organizationName: string;
   integrations: IntegrationState;
-  canSignOut: boolean;
 };
 
-export function TopNav({ organizationName, integrations, canSignOut }: TopNavProps) {
+export function TopNav({ organizationName, integrations }: TopNavProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const router = useRouter();
@@ -93,46 +83,12 @@ export function TopNav({ organizationName, integrations, canSignOut }: TopNavPro
           {supabaseReady ? "Supabase connected" : "Local shell"}
         </Badge>
         <ThemeToggle />
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            render={
-              <Button
-                variant="outline"
-                size="sm"
-                className="font-medium"
-                data-testid="account-menu"
-              />
-            }
-          >
-            Account
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-56">
-            <DropdownMenuGroup>
-              <DropdownMenuLabel>Workspace</DropdownMenuLabel>
-              <DropdownMenuItem disabled>{organizationName}</DropdownMenuItem>
-            </DropdownMenuGroup>
-            <DropdownMenuSeparator />
-            {canSignOut ? (
-              <DropdownMenuItem
-                data-testid="sign-out"
-                onClick={() => {
-                  void signOut().then((result) => {
-                    if (result.ok) {
-                      router.push(PATHS.login);
-                    }
-                  });
-                }}
-              >
-                Sign out
-              </DropdownMenuItem>
-            ) : (
-              <DropdownMenuItem render={<Link href={PATHS.login} />}>Sign in</DropdownMenuItem>
-            )}
-            <DropdownMenuItem render={<Link href={PATHS.settings} />}>
-              Settings
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <Link
+          href={PATHS.settings}
+          className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+        >
+          Settings
+        </Link>
       </div>
     </header>
   );

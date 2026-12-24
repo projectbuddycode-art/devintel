@@ -4,6 +4,8 @@ import { CapabilityBadge } from "@/components/workspace/capability-badge";
 import { loadAlignmentWorkspaceAction } from "@/lib/alignment-actions";
 import { formatDate } from "@/lib/format";
 import { alignmentStatusCounts } from "@/lib/organization-metrics";
+import { loadRepositoryWorkspaceAction } from "@/lib/github-actions";
+import { listHealthWorkspace } from "@/lib/health-store";
 import { BoundPageFallback } from "@/components/layout/bound-page";
 import { requireProject } from "@/lib/project-page";
 import { getProjectById, getProjectStaticParams } from "@/lib/workspace";
@@ -44,6 +46,8 @@ async function ProjectOverviewBody({
   const alignment = await loadAlignmentWorkspaceAction(project.id);
   const openFindings =
     alignment.latest?.findings.filter((finding) => finding.status !== "implemented").length ?? 0;
+  const repository = await loadRepositoryWorkspaceAction(project.id);
+  const health = listHealthWorkspace(project.id);
 
   return (
     <div className="space-y-4">
@@ -70,6 +74,22 @@ async function ProjectOverviewBody({
           status={alignment.latest ? "ready" : "empty"}
         />
       </div>
+      <MetricCard
+        label="Repository"
+        value={repository.latest?.commitSha ? repository.latest.commitSha.slice(0, 12) : "Not indexed"}
+        hint={
+          repository.repositories[0]
+            ? `${repository.repositories[0].fullName} · ${repository.repositories[0].defaultBranch}`
+            : "No GitHub repository connected."
+        }
+        status={repository.latest ? "ready" : "empty"}
+      />
+      <MetricCard
+        label="Security and health"
+        value={String(health.findings.filter((finding) => !["implemented", "resolved", "accepted_risk"].includes(finding.status)).length)}
+        hint="Open findings from persisted health scans."
+        status={health.scans.length > 0 ? "ready" : "empty"}
+      />
       <DistributionChart
         title="Alignment statuses"
         description={`Latest comparison for ${project.name}. Statuses come from stored findings.`}

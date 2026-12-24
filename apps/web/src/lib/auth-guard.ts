@@ -5,6 +5,7 @@ const PROTECTED_PREFIXES = [
   "/approvals",
   "/activity",
   "/reports",
+  "/notifications",
   "/settings",
   "/onboarding",
 ] as const;

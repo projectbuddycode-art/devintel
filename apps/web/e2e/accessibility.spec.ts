@@ -13,6 +13,27 @@ const criticalRoutes = [
 ];
 
 test.describe("critical route accessibility", () => {
+  test("public routes have no serious or critical axe violations", async ({ page }) => {
+    for (const route of ["/", "/demo", "/login"]) {
+      await page.goto(route);
+      await expect(page.locator("main")).toBeVisible();
+
+      for (const viewport of [
+        { width: 1440, height: 900 },
+        { width: 390, height: 844 },
+      ]) {
+        await page.setViewportSize(viewport);
+        const results = await new AxeBuilder({ page })
+          .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
+          .analyze();
+        const seriousOrCritical = results.violations.filter(
+          (violation) => violation.impact === "serious" || violation.impact === "critical",
+        );
+        expect(seriousOrCritical, `${route} at ${viewport.width}px`).toEqual([]);
+      }
+    }
+  });
+
   test("critical routes have no serious or critical axe violations", async ({ page }) => {
     await ensureWorkspace(page);
 

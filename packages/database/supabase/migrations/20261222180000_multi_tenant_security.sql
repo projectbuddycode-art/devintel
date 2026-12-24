@@ -242,7 +242,7 @@ alter table public.jobs
   add constraint jobs_project_organization_fkey
   foreign key (project_id, organization_id)
   references public.projects (id, organization_id)
-  on delete set null;
+  on delete set null (project_id);
 
 create index jobs_organization_id_idx on public.jobs (organization_id);
 create index jobs_project_id_idx on public.jobs (project_id);
@@ -316,7 +316,7 @@ alter table public.project_documents
   add constraint project_documents_current_version_fkey
   foreign key (current_version_id, project_id, organization_id)
   references public.document_versions (id, project_id, organization_id)
-  on delete set null;
+  on delete set null (current_version_id);
 
 create table public.requirements (
   id uuid primary key default gen_random_uuid(),
@@ -337,7 +337,7 @@ create table public.requirements (
   foreign key (project_id, organization_id)
     references public.projects (id, organization_id) on delete cascade,
   foreign key (document_id, project_id, organization_id)
-    references public.project_documents (id, project_id, organization_id) on delete set null
+    references public.project_documents (id, project_id, organization_id) on delete set null (document_id)
 );
 
 create table public.acceptance_criteria (
@@ -506,9 +506,9 @@ create table public.requirement_evidence (
   foreign key (requirement_id, project_id, organization_id)
     references public.requirements (id, project_id, organization_id) on delete cascade,
   foreign key (finding_id, project_id, organization_id)
-    references public.findings (id, project_id, organization_id) on delete set null,
+    references public.findings (id, project_id, organization_id) on delete set null (finding_id),
   foreign key (document_version_id, project_id, organization_id)
-    references public.document_versions (id, project_id, organization_id) on delete set null
+    references public.document_versions (id, project_id, organization_id) on delete set null (document_version_id)
 );
 
 create table public.conversations (

@@ -2,11 +2,12 @@
 
 import { DistributionChart } from "@/components/charts/distribution-chart";
 import { EmptyState } from "@/components/states/empty-state";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { CapabilityBadge } from "@/components/workspace/capability-badge";
 import { REPORT_KIND_LABELS, REPORT_KINDS, type ReportKind } from "@/lib/catalog";
-import type { OrganizationReportData } from "@/lib/organization-report";
+import type { OrganizationReportData, PersistedOrganizationReportView } from "@/lib/organization-report";
 import { hasSeries } from "@/lib/organization-metrics";
 import { cn } from "@/lib/utils";
 import { formatDateTime } from "@/lib/format";
@@ -15,9 +16,10 @@ import { useState } from "react";
 
 type ReportExplorerProps = {
   report: OrganizationReportData;
+  persistedReports?: PersistedOrganizationReportView[];
 };
 
-export function ReportExplorer({ report }: ReportExplorerProps) {
+export function ReportExplorer({ report, persistedReports = [] }: ReportExplorerProps) {
   const [kind, setKind] = useState<ReportKind>("delivery");
   const series = report[kind];
   const populated = hasSeries(series);
@@ -63,6 +65,46 @@ export function ReportExplorer({ report }: ReportExplorerProps) {
           ) : null}
         </CardContent>
       </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle>Historical reports</CardTitle>
+          <CardDescription>Persisted report records with their source scan and commit scope.</CardDescription>
+        </CardHeader>
+        <CardContent className="p-0">
+          {persistedReports.length === 0 ? (
+            <p className="px-4 py-8 text-sm text-muted-foreground">
+              No persisted reports. Reports appear after an evidence-backed assessment is generated.
+            </p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[720px] text-left text-sm">
+                <thead className="border-b bg-muted/30 text-xs text-muted-foreground">
+                  <tr>
+                    <th className="px-4 py-3 font-medium">Report</th>
+                    <th className="px-4 py-3 font-medium">Category</th>
+                    <th className="px-4 py-3 font-medium">Source scan</th>
+                    <th className="px-4 py-3 font-medium">Commit</th>
+                    <th className="px-4 py-3 font-medium">Status</th>
+                    <th className="px-4 py-3 font-medium">Generated</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y">
+                  {persistedReports.map((item) => (
+                    <tr key={item.id}>
+                      <td className="px-4 py-3 font-medium">{item.title}</td>
+                      <td className="px-4 py-3 text-muted-foreground">{REPORT_KIND_LABELS[item.category as ReportKind] ?? item.category}</td>
+                      <td className="px-4 py-3 font-mono text-xs">{item.analysisRunId ? item.analysisRunId.slice(0, 12) : "Organization scope"}</td>
+                      <td className="px-4 py-3 font-mono text-xs">{item.commitSha ? item.commitSha.slice(0, 12) : "Not available"}</td>
+                      <td className="px-4 py-3"><Badge variant={item.status === "failed" ? "destructive" : "outline"}>{item.status}</Badge></td>
+                      <td className="px-4 py-3 text-xs text-muted-foreground">{item.generatedAt ? formatDateTime(item.generatedAt) : "Not generated"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </CardContent>
+      </Card>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-2">
         {REPORT_KINDS.map((item) => (
@@ -77,7 +119,10 @@ export function ReportExplorer({ report }: ReportExplorerProps) {
                 : "border-border bg-card text-muted-foreground hover:text-foreground",
             )}
           >
-            {REPORT_KIND_LABELS[item]}
+            <span>{REPORT_KIND_LABELS[item]}</span>
+            <Badge variant={hasSeries(report[item]) ? "secondary" : "outline"} className="ml-2 px-1.5 py-0">
+              {hasSeries(report[item]) ? "Assessed" : "Not assessed"}
+            </Badge>
           </button>
         ))}
         </div>

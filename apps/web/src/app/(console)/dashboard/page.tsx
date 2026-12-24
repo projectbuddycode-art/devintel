@@ -1,5 +1,3 @@
-import { DistributionChart } from "@/components/charts/distribution-chart";
-import { StatusDistributionChart } from "@/components/charts/status-distribution-chart";
 import { DashboardHealth } from "@/components/dashboard/dashboard-health";
 import { MetricCard } from "@/components/dashboard/metric-card";
 import { GithubConnectPanel } from "@/components/github/github-connect-panel";
@@ -10,18 +8,19 @@ import { EmptyState } from "@/components/states/empty-state";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { buttonVariants } from "@/components/ui/button";
 import { CapabilityBadge } from "@/components/workspace/capability-badge";
-import { countByStatus, countProjectsByStatus } from "@/lib/catalog-metrics";
+import { countByStatus } from "@/lib/catalog-metrics";
 import { listUsage } from "@/lib/copilot-store";
-import { formatDate } from "@/lib/format";
-import { listOrganizationInstallations } from "@/lib/github-store";
+import { formatDate, formatDateTime } from "@/lib/format";
+import { listOrganizationInstallations, listProjectAnalyses, listProjectRepositories } from "@/lib/github-store";
 import { listOrganizationHealth } from "@/lib/health-store";
 import { getIntegrationState } from "@/lib/integrations";
-import { alignmentStatusCounts, openFindingCount } from "@/lib/organization-metrics";
+import { openFindingCount } from "@/lib/organization-metrics";
 import { PATHS } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 import { BoundPageFallback } from "@/components/layout/bound-page";
 import { loadWorkspace } from "@/lib/workspace-load";
 import { getLatestAlignmentRun } from "@/lib/alignment-store";
+import { buildActivityFeed } from "@/lib/activity-feed";
 import { readGithubAppEnv } from "@devintel/github";
 import { FolderKanbanIcon } from "lucide-react";
 import type { Metadata } from "next";
@@ -46,11 +45,9 @@ async function DashboardBody() {
   const workspace = await loadWorkspace();
   const integrations = getIntegrationState();
   const recentProjects = workspace.projects.slice(0, 3);
-  const statusCounts = countProjectsByStatus(workspace.projects);
   const findings = workspace.projects.flatMap(
     (project) => getLatestAlignmentRun(project.id)?.findings ?? [],
   );
-  const findingCounts = alignmentStatusCounts(findings);
   const openFindings = openFindingCount(findings);
   const usageEvents = workspace.projects.flatMap((project) => listUsage(project.id));
   const hasAlignment = findings.length > 0;
@@ -58,6 +55,16 @@ async function DashboardBody() {
   const installations = listOrganizationInstallations(workspace.organization.id);
   const projectIds = workspace.projects.map((project) => project.id);
   const health = listOrganizationHealth(projectIds);
+  const repositories = workspace.projects.flatMap((project) => listProjectRepositories(project.id));
+  const scans = workspace.projects
+    .flatMap((project) => listProjectAnalyses(project.id))
+    .sort((left, right) => right.createdAt.localeCompare(left.createdAt));
+  const activity = buildActivityFeed(workspace).slice(0, 5);
+  const openHealthFindings = health.findings.filter(
+    (finding) => !["implemented", "resolved", "accepted_risk"].includes(finding.status),
+  ).length;
+  const hasHealthAssessment = health.latestScan !== null;
+  const hasRequirementsAssessment = findings.length > 0;
 
   return (
     <div>
@@ -105,16 +112,128 @@ async function DashboardBody() {
           status={usageEvents.length > 0 ? "ready" : "empty"}
         />
       </div>
-      <div className="mt-4 grid gap-4 xl:grid-cols-2">
-        <StatusDistributionChart data={statusCounts} />
-        <DistributionChart
-          title="Alignment statuses"
-          description="Latest deterministic findings across projects. Statuses are not invented."
-          data={findingCounts}
-          seriesName="Findings"
-          emptyTitle="No alignment runs"
-          emptyDescription="Alignment charts appear after a project comparison has been stored."
+      <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+        <MetricCard
+          label="Overall health"
+          value={hasHealthAssessment ? `${openHealthFindings} open` : "Not assessed"}
+          hint={hasHealthAssessment ? "From persisted health scans." : "No health scan has stored results."}
+          status={hasHealthAssessment ? "ready" : "empty"}
         />
+        <MetricCard
+          label="Security"
+          value={hasHealthAssessment ? String(openHealthFindings) : "Not assessed"}
+          hint="Static findings from persisted health evidence."
+          status={hasHealthAssessment ? "ready" : "empty"}
+        />
+        <MetricCard
+          label="Code quality"
+          value="Not assessed"
+          hint="No persisted code-quality assessment is available."
+          status="empty"
+        />
+        <MetricCard
+          label="Reliability"
+          value="Not assessed"
+          hint="No persisted reliability or test assessment is available."
+          status="empty"
+        />
+        <MetricCard
+          label="Requirements"
+          value={hasRequirementsAssessment ? `${openFindings} open` : "Not assessed"}
+          hint={hasRequirementsAssessment ? "Latest alignment findings across projects." : "No alignment run is stored."}
+          status={hasRequirementsAssessment ? "ready" : "empty"}
+        />
+      </div>
+      <Card className="mt-4">
+        <CardHeader className="border-b">
+          <div className="flex items-center justify-between gap-4">
+            <CardTitle>Repository scans</CardTitle>
+            <Link href={PATHS.projects} className="text-sm font-medium text-primary hover:underline">
+              View projects
+            </Link>
+          </div>
+        </CardHeader>
+        <CardContent
+          className="p-0 overflow-x-auto"
+          role="region"
+          aria-label="Repository scan history"
+          tabIndex={0}
+        >
+          {scans.length === 0 ? (
+            <EmptyState
+              icon={<FolderKanbanIcon className="size-4" />}
+              title="No repository scans"
+              description="Connect a GitHub repository and queue an initial scan to populate scan history."
+            />
+          ) : (
+            <table className="w-full min-w-[760px] text-left text-sm">
+              <thead className="border-b bg-muted/30 text-xs text-muted-foreground">
+                <tr>
+                  <th className="px-4 py-3 font-medium">Scan</th>
+                  <th className="px-4 py-3 font-medium">Repository</th>
+                  <th className="px-4 py-3 font-medium">Trigger</th>
+                  <th className="px-4 py-3 font-medium">Started</th>
+                  <th className="px-4 py-3 font-medium">Status</th>
+                  <th className="px-4 py-3 font-medium">Evidence</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y">
+                {scans.slice(0, 8).map((scan) => {
+                  const repository = repositories.find((item) => item.id === scan.repositoryId);
+                  return (
+                    <tr key={scan.id}>
+                      <td className="px-4 py-3 font-mono text-xs">{scan.id.slice(0, 12)}</td>
+                      <td className="px-4 py-3">
+                        {repository ? repository.fullName : "Unknown repository"}
+                      </td>
+                      <td className="px-4 py-3 text-muted-foreground">{scan.trigger}</td>
+                      <td className="px-4 py-3 text-muted-foreground">{formatDateTime(scan.createdAt)}</td>
+                      <td className="px-4 py-3 capitalize">{scan.status.replaceAll("_", " ")}</td>
+                      <td className="px-4 py-3">{scan.evidence.length}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          )}
+        </CardContent>
+      </Card>
+      <div className="mt-4 grid gap-4 xl:grid-cols-2">
+        <Card>
+          <CardHeader className="border-b">
+            <CardTitle>Reports</CardTitle>
+          </CardHeader>
+          <CardContent className="p-4">
+            <p className="text-sm font-medium">Workspace report</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Generated on demand from persisted PRD, alignment, repository, and health records.
+            </p>
+            <Link href={PATHS.reports} className="mt-4 inline-flex text-sm font-medium text-primary hover:underline">
+              Open Reports
+            </Link>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="border-b">
+            <CardTitle>Recent activity</CardTitle>
+          </CardHeader>
+          <CardContent className="p-0">
+            {activity.length === 0 ? (
+              <p className="px-4 py-8 text-sm text-muted-foreground">No persisted activity.</p>
+            ) : (
+              <ul className="divide-y">
+                {activity.map((event) => (
+                  <li key={event.id}>
+                    <Link href={event.href} className="block px-4 py-3 hover:bg-muted/40">
+                      <p className="text-sm font-medium">{event.title}</p>
+                      <p className="mt-1 text-xs text-muted-foreground">{event.detail}</p>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
       </div>
       <Card className="mt-4">
         <CardHeader className="border-b">

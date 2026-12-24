@@ -7,7 +7,7 @@ const checkoutPrd = join(process.cwd(), "../../packages/prd/fixtures/checkout-pr
 test.describe.configure({ mode: "serial" });
 
 test("checkout PRD to alignment and Copilot proposal workflow", async ({ page }) => {
-  const mode = await ensureWorkspace(page);
+  await ensureWorkspace(page);
   const projectName = `Checkout E2E ${Date.now()}`;
 
   await page.getByTestId("create-project-name").fill(projectName);
@@ -126,7 +126,6 @@ test("checkout PRD to alignment and Copilot proposal workflow", async ({ page })
   await page.getByRole("button", { name: "Open navigation" }).click();
   await expect(page.getByRole("link", { name: "Notifications" })).toBeVisible();
 
-  if (mode === "local") {
-    await expect(page.getByText("Local shell", { exact: true })).toBeVisible();
-  }
+  await expect(page.getByRole("link", { name: "Settings" })).toBeVisible();
+  await expect(page.getByText("Sign in", { exact: true })).not.toBeVisible();
 });

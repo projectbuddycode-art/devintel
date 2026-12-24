@@ -122,6 +122,9 @@ function mapRun(row: ExtractionRunRow, items: StoredExtractionItem[]): StoredRun
 }
 
 export function supabasePrdEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  if (env.DEVINTEL_LOCAL_ACCESS?.trim().toLowerCase() === "1" || env.DEVINTEL_LOCAL_ACCESS?.trim().toLowerCase() === "true") {
+    return false;
+  }
   return readServiceSupabaseEnv(env).configured;
 }
 

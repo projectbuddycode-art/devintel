@@ -42,6 +42,7 @@ const CALLBACK_MESSAGES: Record<string, string> = {
   unauthorized: "You cannot associate that installation with this organization.",
   conflict: "That GitHub installation is already linked to another organization.",
   "install-error": "GitHub could not validate the installation.",
+  "invalid-installation": "GitHub returned an installation that did not match the callback.",
   unconfigured: "GitHub App environment variables are not set.",
 };
 
@@ -123,7 +124,7 @@ export function RepositoryWorkspace({
     setSelected(new Set());
     setMessage(
       result.connected > 0
-        ? `Connected ${result.connected} repositor${result.connected === 1 ? "y" : "ies"}. Indexing is manual.`
+        ? `Connected ${result.connected} repositor${result.connected === 1 ? "y" : "ies"}. ${result.queued > 0 ? `${result.queued} initial analysis job${result.queued === 1 ? "" : "s"} queued.` : "Initial analysis status is unavailable."}`
         : "Those repositories were already connected.",
     );
     await refresh();
@@ -288,7 +289,7 @@ export function RepositoryWorkspace({
           <CardHeader>
             <CardTitle>Discover repositories</CardTitle>
             <CardDescription>
-              Repositories visible to the installation. Connecting does not start indexing.
+              Repositories visible to the installation. Connecting queues the initial repository analysis.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
@@ -462,15 +463,49 @@ function SyncHistory({ analyses }: { analyses: StoredAnalysis[] }) {
             {analyses.map((analysis) => (
               <li key={analysis.id} className="flex items-center justify-between gap-3 px-4 py-3">
                 <div>
-                  <p className="text-sm font-medium">
-                    {analysis.status}
+                  <p className="text-sm font-medium capitalize">
+                    {analysis.status.replaceAll("_", " ")}
                     {analysis.mode ? ` · ${analysis.mode}` : ""}
                     {analysis.commitSha ? ` · ${analysis.commitSha.slice(0, 7)}` : ""}
                   </p>
                   <p className="text-xs text-muted-foreground">
                     {analysis.trigger} · {formatDate(analysis.createdAt)}
-                    {analysis.error ? ` · ${analysis.error}` : ""}
                   </p>
+                  {analysis.stages.length > 0 ? (
+                    <ul className="mt-3 grid gap-2 md:grid-cols-2">
+                      {analysis.stages.map((stage) => (
+                        <li key={stage.id} className="rounded-md border px-3 py-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="text-xs font-medium">{stage.stageId.replaceAll("_", " ")}</p>
+                            <Badge variant={stage.status === "failed" ? "destructive" : "outline"}>
+                              {stage.status.replaceAll("_", " ")}
+                            </Badge>
+                          </div>
+                          {stage.startedAt || stage.completedAt ? (
+                            <p className="mt-1 text-xs text-muted-foreground">
+                              {stage.startedAt ? formatDate(stage.startedAt) : "Not started"}
+                              {stage.completedAt ? ` - ${formatDate(stage.completedAt)}` : ""}
+                            </p>
+                          ) : null}
+                          {stage.processedCount !== null ? (
+                            <p className="mt-1 text-xs text-muted-foreground">Processed {stage.processedCount}</p>
+                          ) : null}
+                          {stage.error ? (
+                            <details className="mt-2 text-xs text-muted-foreground">
+                              <summary className="cursor-pointer text-destructive">Failure details</summary>
+                              <p className="mt-2 whitespace-pre-wrap font-mono">{stage.error}</p>
+                            </details>
+                          ) : null}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                  {analysis.error ? (
+                    <details className="mt-2 max-w-3xl text-xs text-muted-foreground">
+                      <summary className="cursor-pointer text-destructive">Failure details</summary>
+                      <p className="mt-2 whitespace-pre-wrap font-mono">{analysis.error}</p>
+                    </details>
+                  ) : null}
                 </div>
               </li>
             ))}

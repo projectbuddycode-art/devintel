@@ -1,7 +1,11 @@
 import { PageHeader } from "@/components/layout/page-header";
 import { ReportExplorer } from "@/components/reports/report-explorer";
 import { CapabilityBadge } from "@/components/workspace/capability-badge";
-import { buildOrganizationReport } from "@/lib/organization-report";
+import {
+  buildOrganizationReport,
+  listPersistedOrganizationReports,
+  persistOrganizationReports,
+} from "@/lib/organization-report";
 import { BoundPageFallback } from "@/components/layout/bound-page";
 import { loadWorkspace } from "@/lib/workspace-load";
 import type { Metadata } from "next";
@@ -24,6 +28,8 @@ async function ReportsBody() {
   await connection();
   const workspace = await loadWorkspace();
   const report = buildOrganizationReport(workspace);
+  await persistOrganizationReports(workspace);
+  const persistedReports = await listPersistedOrganizationReports(workspace);
 
   return (
     <div>
@@ -33,7 +39,7 @@ async function ReportsBody() {
         description="Charts use stored PRD, repository, and alignment data. Empty series stay empty."
         actions={<CapabilityBadge capability="analysis" />}
       />
-      <ReportExplorer report={report} />
+      <ReportExplorer report={report} persistedReports={persistedReports} />
     </div>
   );
 }

@@ -7,14 +7,12 @@ import { Suspense, type ReactNode } from "react";
 type AppShellProps = {
   organizationName: string;
   integrations: IntegrationState;
-  canSignOut: boolean;
   children: ReactNode;
 };
 
 export function AppShell({
   organizationName,
   integrations,
-  canSignOut,
   children,
 }: AppShellProps) {
   return (
@@ -30,7 +28,6 @@ export function AppShell({
         <TopNav
           organizationName={organizationName}
           integrations={integrations}
-          canSignOut={canSignOut}
         />
         <main className="flex-1 px-4 py-6 md:px-8">{children}</main>
       </div>

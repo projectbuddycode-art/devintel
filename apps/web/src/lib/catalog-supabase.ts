@@ -8,9 +8,10 @@ import {
   type ProjectRow,
 } from "@devintel/database";
 import type { Organization, Project } from "@devintel/types";
+import { isLocalDevelopmentAccessEnabled } from "@/lib/local-auth";
 
 export function supabaseCatalogEnabled(): boolean {
-  return readPublicSupabaseEnv().configured;
+  return !isLocalDevelopmentAccessEnabled() && readPublicSupabaseEnv().configured;
 }
 
 export async function loadCatalogFromSupabase(): Promise<WorkspaceSnapshot | null> {

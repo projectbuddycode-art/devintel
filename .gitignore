@@ -39,6 +39,8 @@ Desktop.ini
 # supabase
 packages/database/supabase/.temp
 packages/database/supabase/.branches
+supabase/.temp
+supabase/.branches
 
 # test
 test-results

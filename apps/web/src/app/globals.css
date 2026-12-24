@@ -149,6 +149,38 @@
   }
 }
 
+@keyframes hyperspeed-static-pulse {
+  0%, 100% { opacity: 0.72; }
+  50% { opacity: 0.9; }
+}
+
+.hyperspeed-canvas {
+  background:
+    linear-gradient(90deg, transparent 49.7%, rgba(85, 215, 255, 0.16) 50%, transparent 50.3%),
+    repeating-linear-gradient(76deg, transparent 0 82px, rgba(39, 120, 255, 0.12) 83px 84px, transparent 85px 150px),
+    radial-gradient(ellipse at 68% 48%, rgba(39, 120, 255, 0.24), transparent 38%),
+    radial-gradient(ellipse at 44% 100%, rgba(85, 215, 255, 0.12), transparent 48%),
+    #07111f;
+}
+
+.hyperspeed-static-fallback {
+  background:
+    linear-gradient(90deg, transparent 49.7%, rgba(85, 215, 255, 0.16) 50%, transparent 50.3%),
+    repeating-linear-gradient(76deg, transparent 0 82px, rgba(39, 120, 255, 0.12) 83px 84px, transparent 85px 150px),
+    radial-gradient(ellipse at 68% 48%, rgba(39, 120, 255, 0.24), transparent 38%),
+    #07111f;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hyperspeed-canvas {
+    background:
+      linear-gradient(90deg, transparent 49.7%, rgba(85, 215, 255, 0.16) 50%, transparent 50.3%),
+      repeating-linear-gradient(76deg, transparent 0 82px, rgba(39, 120, 255, 0.12) 83px 84px, transparent 85px 150px),
+      radial-gradient(ellipse at 68% 48%, rgba(39, 120, 255, 0.24), transparent 38%),
+      #07111f;
+  }
+}
+
 @media print {
   @page {
     size: A4;

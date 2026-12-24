@@ -64,7 +64,7 @@ begin
     alter table public.change_proposals
       add constraint change_proposals_conversation_fk
       foreign key (conversation_id, project_id, organization_id)
-        references public.conversations (id, project_id, organization_id) on delete set null;
+        references public.conversations (id, project_id, organization_id) on delete set null (conversation_id);
   end if;
 end
 $$;
@@ -79,7 +79,7 @@ begin
     alter table public.change_proposals
       add constraint change_proposals_snapshot_fk
       foreign key (applied_snapshot_id, project_id, organization_id)
-        references public.project_snapshots (id, project_id, organization_id) on delete set null;
+        references public.project_snapshots (id, project_id, organization_id) on delete set null (applied_snapshot_id);
   end if;
 end
 $$;
@@ -103,7 +103,7 @@ create table public.ai_usage_events (
   foreign key (project_id, organization_id)
     references public.projects (id, organization_id) on delete cascade,
   foreign key (conversation_id, project_id, organization_id)
-    references public.conversations (id, project_id, organization_id) on delete set null
+    references public.conversations (id, project_id, organization_id) on delete set null (conversation_id)
 );
 
 comment on table public.ai_usage_events is

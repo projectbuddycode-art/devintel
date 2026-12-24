@@ -5,6 +5,13 @@ export const LOCAL_TEST_PASSWORD = "devintel-local";
 export const LOCAL_AUTH_COOKIE = "devintel_local_auth";
 export const LOCAL_AUTH_VALUE = "local-shell";
 
+export function isLocalDevelopmentAccessEnabled(
+  env: Record<string, string | undefined> = process.env,
+): boolean {
+  const flag = env.DEVINTEL_LOCAL_ACCESS?.trim().toLowerCase();
+  return flag === "1" || flag === "true";
+}
+
 export function isLocalTestAuthEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
   if (env.NODE_ENV === "production") {
     return false;

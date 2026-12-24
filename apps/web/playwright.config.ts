@@ -27,8 +27,12 @@ export default defineConfig({
   ],
   webServer: {
     command: `pnpm exec next start --port ${port}`,
+    env: {
+      ...process.env,
+      DEVINTEL_LOCAL_ACCESS: "1",
+    },
     url: `${baseURL}/api/health`,
-    reuseExistingServer: false,
+    reuseExistingServer: true,
     timeout: 120_000,
   },
 });

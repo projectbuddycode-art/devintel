@@ -50,12 +50,8 @@ function state(): CatalogState {
   return globalRef.__devintelCatalogStore;
 }
 
-export function isDemoCatalogEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
-  if (env.NODE_ENV === "production") {
-    return false;
-  }
-  const flag = env.DEVINTEL_DEMO_CATALOG?.trim().toLowerCase();
-  return flag === "1" || flag === "true";
+export function isDemoCatalogEnabled(_env: NodeJS.ProcessEnv = process.env): boolean {
+  return false;
 }
 
 function demoOrganization(): Organization {

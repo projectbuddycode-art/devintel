@@ -20,6 +20,9 @@ function asJson(value: unknown): Json {
 }
 
 export function supabaseGithubEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  if (env.DEVINTEL_LOCAL_ACCESS?.trim().toLowerCase() === "1" || env.DEVINTEL_LOCAL_ACCESS?.trim().toLowerCase() === "true") {
+    return false;
+  }
   return readServiceSupabaseEnv(env).configured;
 }
 
@@ -295,6 +298,9 @@ export async function enqueueRepoSyncJobs(input: {
         kind: "repository",
         status: "queued",
         trigger: input.trigger,
+        repository_id: repository.id,
+        branch: repository.defaultBranch,
+        commit_sha: input.commitSha ?? null,
         stats: asJson({ repositoryId: repository.id }),
       })
       .select("id")
@@ -302,6 +308,25 @@ export async function enqueueRepoSyncJobs(input: {
     if (run.error || !run.data) {
       throw new Error(run.error?.message ?? "Could not create analysis run.");
     }
+    await client
+      .from("analysis_run_stages")
+      .upsert(
+        [
+          "repository_discovery",
+          "repository_indexing",
+          "repository_analysis",
+          "evidence_persistence",
+        ].map((stageId) => ({
+          organization_id: repository.organizationId,
+          project_id: repository.projectId,
+          analysis_run_id: run.data.id,
+          stage_id: stageId,
+          status: "queued",
+          attempt: 1,
+          stats: asJson({ branch: repository.defaultBranch }),
+        })),
+        { onConflict: "analysis_run_id,stage_id,attempt" },
+      );
     await client
       .from("repositories")
       .update({ last_sync_status: "queued", last_sync_error: null })
@@ -461,7 +486,7 @@ export async function getSupabaseLatestAnalysis(projectId: string): Promise<Stor
       .eq("commit_sha", repository.last_synced_sha),
     client
       .from("analysis_runs")
-      .select("id, status, trigger, stats, error")
+      .select("id, status, trigger, stats, error, started_at, completed_at")
       .eq("project_id", projectId)
       .eq("kind", "repository")
       .order("created_at", { ascending: false })
@@ -484,6 +509,16 @@ export async function getSupabaseLatestAnalysis(projectId: string): Promise<Stor
     ...new Set(fileRows.flatMap((row) => (row.language ? [row.language] : []))),
   ].sort();
   const latestRun = run.data;
+  const stageRows = latestRun
+    ? await client
+        .from("analysis_run_stages")
+        .select("id, stage_id, status, attempt, started_at, completed_at, processed_count, finding_count, evidence_count, error, stats")
+        .eq("analysis_run_id", latestRun.id)
+        .order("created_at", { ascending: true })
+    : { data: [], error: null };
+  if (stageRows.error) {
+    throw new Error(stageRows.error.message);
+  }
 
   return {
     id: latestRun?.id ?? `analysis-${repository.id}`,
@@ -543,6 +578,21 @@ export async function getSupabaseLatestAnalysis(projectId: string): Promise<Stor
     createdAt: repository.last_synced_at ?? repository.updated_at,
     error: latestRun?.error ?? repository.last_sync_error,
     mode: null,
+    stages: (stageRows.data ?? []).map((stage) => ({
+      id: stage.id,
+      stageId: stage.stage_id,
+      status: stage.status,
+      attempt: stage.attempt,
+      startedAt: stage.started_at,
+      completedAt: stage.completed_at,
+      processedCount: stage.processed_count,
+      findingCount: stage.finding_count,
+      evidenceCount: stage.evidence_count,
+      error: stage.error,
+      stats: typeof stage.stats === "object" && stage.stats !== null
+        ? stage.stats as Record<string, unknown>
+        : {},
+    })),
   };
 }
 

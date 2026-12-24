@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  isLocalDevelopmentAccessEnabled,
   isLocalTestAuthEnabled,
   LOCAL_TEST_EMAIL,
   LOCAL_TEST_PASSWORD,
@@ -7,6 +8,12 @@ import {
 } from "./local-auth";
 
 describe("local test auth", () => {
+  it("requires an explicit local development access flag", () => {
+    expect(isLocalDevelopmentAccessEnabled({})).toBe(false);
+    expect(isLocalDevelopmentAccessEnabled({ DEVINTEL_LOCAL_ACCESS: "0" })).toBe(false);
+    expect(isLocalDevelopmentAccessEnabled({ DEVINTEL_LOCAL_ACCESS: "1" })).toBe(true);
+  });
+
   it("is available only outside production when Supabase is unset", () => {
     expect(isLocalTestAuthEnabled({ NODE_ENV: "development" })).toBe(true);
     expect(isLocalTestAuthEnabled({ NODE_ENV: "test" })).toBe(true);

@@ -14,6 +14,8 @@ export const CATALOG_TABLES = [
   "architecture_components",
   "architecture_edges",
   "analysis_runs",
+  "analysis_run_stages",
+  "reports",
   "findings",
   "requirement_evidence",
   "conversations",

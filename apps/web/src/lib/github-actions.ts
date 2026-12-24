@@ -171,7 +171,7 @@ export async function listAvailableGithubRepositoriesAction(
 export async function connectGithubRepositoriesAction(
   projectId: string,
   selections: { installationId: string; externalId: string }[],
-): Promise<{ ok: true; connected: number; duplicates: number } | { ok: false; message: string }> {
+): Promise<{ ok: true; connected: number; duplicates: number; queued: number } | { ok: false; message: string }> {
   const env = readGithubAppEnv();
   if (!env.configured) {
     return { ok: false, message: env.reason };
@@ -200,6 +200,7 @@ export async function connectGithubRepositoriesAction(
 
   let connected = 0;
   let duplicates = 0;
+  const newlyAssociatedExternalIds = new Set<string>();
   const grouped = new Map<string, GithubRepository[]>();
   for (const repo of chosen) {
     const associated = associateGithubRepository({
@@ -223,24 +224,44 @@ export async function connectGithubRepositoriesAction(
       duplicates += 1;
     } else {
       connected += 1;
+      newlyAssociatedExternalIds.add(String(repo.id));
     }
     const group = grouped.get(repo.installationId) ?? [];
     group.push(repo);
     grouped.set(repo.installationId, group);
   }
 
+  let queued = 0;
   if (supabaseGithubEnabled()) {
     for (const [installationId, repositories] of grouped) {
-      await associateSupabaseRepositories({
+      const stored = await associateSupabaseRepositories({
         organizationId: workspace.organization.id,
         projectId,
         installationId,
         repositories,
       });
+      const initial = stored.filter((row) => newlyAssociatedExternalIds.has(row.externalId));
+      if (initial.length > 0) {
+        queued += await enqueueRepoSyncJobs({ repositories: initial, trigger: "manual" });
+      }
+    }
+  } else {
+    for (const externalId of newlyAssociatedExternalIds) {
+      const repository = listProjectRepositories(projectId).find((row) => row.externalId === externalId);
+      if (repository) {
+        const indexed = await indexStoredGithubRepository({
+          repositoryId: repository.id,
+          trigger: "manual",
+        });
+        if (!indexed.ok) {
+          return indexed;
+        }
+        queued += 1;
+      }
     }
   }
 
-  return { ok: true, connected, duplicates };
+  return { ok: true, connected, duplicates, queued };
 }
 
 export async function indexGithubRepositoryAction(

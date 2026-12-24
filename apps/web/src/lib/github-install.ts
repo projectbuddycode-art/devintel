@@ -23,6 +23,25 @@ export function githubSetupRedirect(origin: string, path: string, code: string):
   return url.toString();
 }
 
+function callbackForState(
+  origin: string,
+  stateValue: string | null,
+  env: GithubAppEnv,
+  code: string,
+): string {
+  if (stateValue) {
+    const parsed = parseInstallState(stateValue, env.clientSecret);
+    if (parsed.ok) {
+      return githubSetupRedirect(
+        origin,
+        projectPath(parsed.state.projectId, "repository"),
+        code,
+      );
+    }
+  }
+  return githubSetupRedirect(origin, "/settings", code);
+}
+
 export async function completeGithubAppSetup(input: {
   origin: string;
   stateValue: string | null;
@@ -35,13 +54,13 @@ export async function completeGithubAppSetup(input: {
   if (!input.installationId && input.setupAction) {
     return {
       kind: "redirect",
-      location: githubSetupRedirect(input.origin, "/settings", "cancelled"),
+      location: callbackForState(input.origin, input.stateValue, input.env, "cancelled"),
     };
   }
   if (!input.stateValue || !input.installationId) {
     return {
       kind: "redirect",
-      location: githubSetupRedirect(input.origin, "/settings", "invalid-callback"),
+      location: callbackForState(input.origin, input.stateValue, input.env, "invalid-callback"),
     };
   }
 
@@ -61,13 +80,21 @@ export async function completeGithubAppSetup(input: {
     });
     return {
       kind: "redirect",
-      location: githubSetupRedirect(input.origin, "/settings", "unauthorized"),
+      location: githubSetupRedirect(
+        input.origin,
+        projectPath(parsed.state.projectId, "repository"),
+        "unauthorized",
+      ),
     };
   }
   if (input.workspace.organization.id !== parsed.state.organizationId) {
     return {
       kind: "redirect",
-      location: githubSetupRedirect(input.origin, "/settings", "unauthorized"),
+      location: githubSetupRedirect(
+        input.origin,
+        projectPath(parsed.state.projectId, "repository"),
+        "unauthorized",
+      ),
     };
   }
 
@@ -77,7 +104,11 @@ export async function completeGithubAppSetup(input: {
     if (String(installation.id) !== input.installationId) {
       return {
         kind: "redirect",
-        location: githubSetupRedirect(input.origin, "/settings", "invalid-installation"),
+        location: githubSetupRedirect(
+          input.origin,
+          projectPath(parsed.state.projectId, "repository"),
+          "invalid-installation",
+        ),
       };
     }
 
@@ -125,7 +156,7 @@ export async function completeGithubAppSetup(input: {
     logger.error("github.install_lookup_failed", { error: message });
     return {
       kind: "error",
-      location: githubSetupRedirect(input.origin, "/settings", "install-error"),
+      location: callbackForState(input.origin, input.stateValue, input.env, "install-error"),
     };
   }
 }

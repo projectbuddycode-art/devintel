@@ -13,6 +13,7 @@ import { listApprovedRequirements } from "@/lib/prd-store";
 import type { WorkspaceSnapshot } from "@/lib/workspace";
 import type { ReportKind } from "@/lib/catalog";
 import { HEALTH_SEVERITIES } from "@devintel/health";
+import { createServiceClient, readServiceSupabaseEnv } from "@devintel/database";
 
 export type OrganizationReportData = {
   generatedAt: string;
@@ -50,6 +51,198 @@ function healthSeverityCounts(workspace: WorkspaceSnapshot): NamedCount[] {
     name: severity,
     count: health.findings.filter((finding) => finding.severity === severity).length,
   }));
+}
+
+function asJson(value: unknown): import("@devintel/database").Json {
+  return JSON.parse(JSON.stringify(value));
+}
+
+export type PersistedOrganizationReportView = {
+  id: string;
+  projectId: string;
+  repositoryId: string | null;
+  analysisRunId: string | null;
+  category: string;
+  title: string;
+  status: "queued" | "succeeded" | "failed";
+  commitSha: string | null;
+  scope: Record<string, unknown>;
+  content: Record<string, unknown> | null;
+  findings: unknown[];
+  evidence: unknown[];
+  limitations: unknown[];
+  error: string | null;
+  generatedAt: string | null;
+  createdAt: string;
+};
+
+export async function listPersistedOrganizationReports(
+  workspace: WorkspaceSnapshot,
+): Promise<PersistedOrganizationReportView[]> {
+  const supabase = readServiceSupabaseEnv();
+  if (!supabase.configured) {
+    return [];
+  }
+  const client = createServiceClient();
+  const result = await client
+    .from("reports")
+    .select("*")
+    .eq("organization_id", workspace.organization.id)
+    .order("generated_at", { ascending: false });
+  if (result.error) {
+    throw new Error(result.error.message);
+  }
+  return (result.data ?? []).map((row) => ({
+    id: row.id,
+    projectId: row.project_id,
+    repositoryId: row.repository_id,
+    analysisRunId: row.analysis_run_id,
+    category: row.category,
+    title: row.title,
+    status: row.status,
+    commitSha: row.commit_sha,
+    scope: typeof row.scope === "object" && row.scope !== null ? row.scope as Record<string, unknown> : {},
+    content: typeof row.content === "object" && row.content !== null ? row.content as Record<string, unknown> : null,
+    findings: Array.isArray(row.findings) ? row.findings : [],
+    evidence: Array.isArray(row.evidence) ? row.evidence : [],
+    limitations: Array.isArray(row.limitations) ? row.limitations : [],
+    error: row.error,
+    generatedAt: row.generated_at,
+    createdAt: row.created_at,
+  }));
+}
+
+export type PersistedOrganizationReportStatus = {
+  persisted: number;
+  existing: number;
+  skipped: number;
+};
+
+export async function persistOrganizationReports(
+  workspace: WorkspaceSnapshot,
+): Promise<PersistedOrganizationReportStatus> {
+  const supabase = readServiceSupabaseEnv();
+  if (!supabase.configured) {
+    return { persisted: 0, existing: 0, skipped: 0 };
+  }
+  const client = createServiceClient();
+  const report = buildOrganizationReport(workspace);
+  let persisted = 0;
+  let existing = 0;
+  let skipped = 0;
+
+  const categories: ReportKind[] = [
+    "delivery",
+    "requirements",
+    "architecture",
+    "findings",
+    "health",
+    "security",
+    "code-quality",
+    "dependencies",
+    "remediation",
+    "verification",
+  ];
+
+  for (const project of workspace.projects) {
+    const alignment = getLatestAlignmentRun(project.id);
+    const analysis = getLatestAnalysis(project.id);
+    const health = listOrganizationHealth([project.id]);
+    const projectRequirements = listApprovedRequirements(project.id);
+    for (const category of categories) {
+      const series = report[category];
+      const hasEvidence =
+        (category === "architecture" && Boolean(analysis)) ||
+        (category === "health" && Boolean(health.latestScan)) ||
+        (category === "security" && Boolean(health.latestScan)) ||
+        (category === "requirements" && projectRequirements.length > 0) ||
+        (category === "findings" && Boolean(alignment)) ||
+        (category === "delivery" && Boolean(alignment)) ||
+        (category === "remediation" && (health.patches.length > 0 || health.deliveries.length > 0)) ||
+        (category === "verification" && health.verifications.length > 0);
+      if (!hasEvidence) {
+        skipped += 1;
+        continue;
+      }
+      const sourceKey = [
+        project.id,
+        category,
+        analysis?.id ?? "no-analysis",
+        health.latestScan?.id ?? "no-health",
+        alignment?.id ?? "no-alignment",
+      ].join(":");
+      const existingRow = await client
+        .from("reports")
+        .select("id")
+        .eq("project_id", project.id)
+        .eq("category", category)
+        .eq("dedupe_key", sourceKey)
+        .maybeSingle();
+      if (existingRow.error) {
+        throw new Error(existingRow.error.message);
+      }
+      if (existingRow.data) {
+        existing += 1;
+        continue;
+      }
+      const inserted = await client
+        .from("reports")
+        .insert({
+          organization_id: workspace.organization.id,
+          project_id: project.id,
+          repository_id: analysis?.repositoryId ?? null,
+          analysis_run_id: analysis?.id ?? null,
+          category,
+          title: REPORT_CATEGORY_TITLE(category),
+          dedupe_key: sourceKey,
+          status: "succeeded",
+          commit_sha: analysis?.commitSha ?? null,
+          scope: asJson({
+            projectId: project.id,
+            projectName: project.name,
+            repositoryId: analysis?.repositoryId ?? null,
+            analysisRunId: analysis?.id ?? null,
+            healthScanId: health.latestScan?.id ?? null,
+          }),
+          content: asJson({
+            executiveSummary: report.executiveSummary,
+            description: report.summaries[category],
+            series,
+          }),
+          findings: asJson(series),
+          evidence: asJson(
+            series.map((point) => ({
+              name: point.name,
+              count: point.count,
+              source: analysis?.id ?? health.latestScan?.id ?? alignment?.id ?? "stored-record",
+            })),
+          ),
+          limitations: asJson(report.limitations),
+          generated_at: new Date().toISOString(),
+        });
+      if (inserted.error) {
+        throw new Error(inserted.error.message);
+      }
+      persisted += 1;
+    }
+  }
+  return { persisted, existing, skipped };
+}
+
+function REPORT_CATEGORY_TITLE(category: ReportKind): string {
+  const titles: Record<ReportKind, string> = {
+    delivery: "Executive delivery report",
+    requirements: "Requirements alignment report",
+    architecture: "Architecture analysis report",
+    findings: "Alignment findings report",
+    health: "Software health report",
+    security: "Security assessment report",
+    "code-quality": "Code quality report",
+    dependencies: "Dependency analysis report",
+    remediation: "Remediation report",
+    verification: "Testing and verification report",
+  };
+  return titles[category];
 }
 
 export function buildOrganizationReport(workspace: WorkspaceSnapshot): OrganizationReportData {

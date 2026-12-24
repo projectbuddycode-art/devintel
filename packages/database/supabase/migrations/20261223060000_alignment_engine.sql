@@ -70,7 +70,7 @@ create table public.alignment_findings (
   foreign key (analysis_run_id, project_id, organization_id)
     references public.analysis_runs (id, project_id, organization_id) on delete cascade,
   foreign key (requirement_id, project_id, organization_id)
-    references public.requirements (id, project_id, organization_id) on delete set null,
+    references public.requirements (id, project_id, organization_id) on delete set null (requirement_id),
   constraint alignment_findings_evidence_array check (jsonb_typeof(evidence) = 'array')
 );
 

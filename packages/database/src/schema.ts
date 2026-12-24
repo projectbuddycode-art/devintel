@@ -435,11 +435,56 @@ export type AnalysisRunRow = {
   kind: "repository" | "document" | "architecture" | "health" | "alignment";
   status: "queued" | "running" | "succeeded" | "failed" | "cancelled";
   trigger: "manual" | "webhook" | "schedule";
+  repository_id: string | null;
+  branch: string | null;
+  commit_sha: string | null;
   stats: Json;
   error: string | null;
   started_at: IsoDateTime | null;
   completed_at: IsoDateTime | null;
   created_by: string | null;
+  created_at: IsoDateTime;
+  updated_at: IsoDateTime;
+};
+
+export type AnalysisRunStageRow = {
+  id: string;
+  organization_id: string;
+  project_id: string;
+  analysis_run_id: string;
+  stage_id: string;
+  status: "pending" | "queued" | "running" | "completed" | "failed" | "skipped" | "not_configured";
+  attempt: number;
+  started_at: IsoDateTime | null;
+  completed_at: IsoDateTime | null;
+  processed_count: number | null;
+  finding_count: number | null;
+  evidence_count: number | null;
+  error: string | null;
+  stats: Json;
+  created_at: IsoDateTime;
+  updated_at: IsoDateTime;
+};
+
+export type ReportRow = {
+  id: string;
+  organization_id: string;
+  project_id: string;
+  repository_id: string | null;
+  analysis_run_id: string | null;
+  category: string;
+  title: string;
+  dedupe_key: string;
+  status: "queued" | "succeeded" | "failed";
+  commit_sha: string | null;
+  scope: Json;
+  content: Json | null;
+  content_ref: string | null;
+  findings: Json;
+  evidence: Json;
+  limitations: Json;
+  error: string | null;
+  generated_at: IsoDateTime | null;
   created_at: IsoDateTime;
   updated_at: IsoDateTime;
 };
@@ -902,6 +947,9 @@ export type Database = {
           | "id"
           | "status"
           | "stats"
+          | "repository_id"
+          | "branch"
+          | "commit_sha"
           | "error"
           | "started_at"
           | "completed_at"
@@ -910,6 +958,22 @@ export type Database = {
           | "updated_at"
         >,
         Partial<AnalysisRunRow>
+      >;
+      analysis_run_stages: TableDef<
+        AnalysisRunStageRow,
+        Defaults<
+          AnalysisRunStageRow,
+          "id" | "status" | "attempt" | "started_at" | "completed_at" | "processed_count" | "finding_count" | "evidence_count" | "error" | "stats" | "created_at" | "updated_at"
+        >,
+        Partial<AnalysisRunStageRow>
+      >;
+      reports: TableDef<
+        ReportRow,
+        Defaults<
+          ReportRow,
+          "id" | "repository_id" | "analysis_run_id" | "commit_sha" | "scope" | "content" | "content_ref" | "findings" | "evidence" | "limitations" | "error" | "generated_at" | "created_at" | "updated_at"
+        >,
+        Partial<ReportRow>
       >;
       findings: TableDef<
         FindingRow,

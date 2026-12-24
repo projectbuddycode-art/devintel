@@ -4,11 +4,11 @@ test.describe("premium homepage", () => {
   test("renders commercial sections and working conversion routes", async ({ page }) => {
     await page.goto("/");
     await expect(page).toHaveTitle(/DevIntel/);
-    await expect(page.getByRole("heading", { level: 1 })).toContainText("Know what your software actually delivers");
-    await expect(page.getByRole("link", { name: "Book a demo" }).first()).toBeVisible();
-    await expect(page.getByRole("link", { name: "Explore the platform" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "One intelligence layer between business intent and software execution." })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "From requirement traceability to controlled delivery." })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("Understand Your Software.");
+    await expect(page.getByRole("link", { name: "Book a Demo" }).first()).toBeVisible();
+    await expect(page.getByRole("link", { name: "Explore the Platform" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "From business intent to verified implementation." })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "One intelligence layer for your entire software project." })).toBeVisible();
 
     await page.getByRole("link", { name: "Book a demo" }).first().click();
     await page.waitForURL(/\/demo$/);
@@ -24,6 +24,23 @@ test.describe("premium homepage", () => {
     await page.getByLabel("What would you like to improve?").fill("Requirement traceability");
     await page.getByTestId("demo-enquiry-submit").click();
     await expect(page.getByTestId("demo-enquiry-success")).toBeVisible();
+  });
+
+  test("uses static fallbacks for reduced motion and unavailable WebGL", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/");
+    await expect(page.locator(".hyperspeed-canvas")).toHaveClass(/hyperspeed-static-fallback/);
+
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.addInitScript(() => {
+      const originalGetContext = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (contextId: string, ...args: unknown[]) {
+        if (/webgl/i.test(contextId)) return null;
+        return originalGetContext.apply(this, [contextId, ...args] as never);
+      } as typeof HTMLCanvasElement.prototype.getContext;
+    });
+    await page.reload();
+    await expect(page.locator(".hyperspeed-canvas")).toHaveClass(/hyperspeed-static-fallback/);
   });
 
   test("has no horizontal overflow at desktop, tablet and mobile widths", async ({ page }) => {

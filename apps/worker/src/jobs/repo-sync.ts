@@ -56,6 +56,17 @@ export async function runRepoSync(
     .from("repositories")
     .update({ last_sync_status: "running", last_sync_error: null })
     .eq("id", payload.repositoryId);
+  await client
+    .from("analysis_runs")
+    .update({
+      status: "running",
+      repository_id: payload.repositoryId,
+      branch: repository.data.default_branch ?? "main",
+      started_at: new Date().toISOString(),
+      completed_at: null,
+      error: null,
+    })
+    .eq("id", payload.analysisRunId);
 
   try {
     return await executeRepoSync(client, githubClient, payload, {
@@ -66,6 +77,12 @@ export async function runRepoSync(
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Repository indexing failed.";
+    const timestamp = new Date().toISOString();
+    await client
+      .from("analysis_run_stages")
+      .update({ status: "failed", error: message, completed_at: timestamp })
+      .eq("analysis_run_id", payload.analysisRunId)
+      .eq("status", "running");
     await client
       .from("repositories")
       .update({ last_sync_status: "failed", last_sync_error: message })
@@ -94,10 +111,18 @@ async function executeRepoSync(
   },
 ): Promise<RepoSyncResult> {
   const { installationId, fullName, branch } = repository;
+  await upsertRepoStage(client, payload, "repository_discovery", "running", { branch });
   const headSha =
     payload.commitSha ?? (await githubClient.getCommitSha(installationId, fullName, branch));
+  await upsertRepoStage(client, payload, "repository_discovery", "completed", {
+    branch,
+    commitSha: headSha,
+  });
 
   if (repository.lastSyncedSha && repository.lastSyncedSha === headSha) {
+    await upsertRepoStage(client, payload, "repository_indexing", "skipped", { reason: "commit_sha_unchanged" });
+    await upsertRepoStage(client, payload, "repository_analysis", "skipped", { reason: "commit_sha_unchanged" });
+    await upsertRepoStage(client, payload, "evidence_persistence", "skipped", { reason: "commit_sha_unchanged" });
     await client
       .from("analysis_runs")
       .update({
@@ -124,6 +149,7 @@ async function executeRepoSync(
     };
   }
 
+  await upsertRepoStage(client, payload, "repository_indexing", "running", { commitSha: headSha });
   const tree = await githubClient.getTree(installationId, fullName, headSha);
   const changed = repository.lastSyncedSha
     ? await githubClient.compare(installationId, fullName, repository.lastSyncedSha, headSha)
@@ -143,12 +169,23 @@ async function executeRepoSync(
     }
   }
 
+  await upsertRepoStage(client, payload, "repository_indexing", "completed", {
+    commitSha: headSha,
+    processedCount: files.length,
+  });
+  await upsertRepoStage(client, payload, "repository_analysis", "running", { commitSha: headSha });
   const analyzed = analyzeRepository({
     commitSha: headSha,
     files,
     ...(repository.lastSyncedSha ? { previousCommitSha: repository.lastSyncedSha } : {}),
   });
 
+  await upsertRepoStage(client, payload, "repository_analysis", "completed", {
+    commitSha: headSha,
+    findingCount: analyzed.stats.evidenceCount,
+    evidenceCount: analyzed.stats.evidenceCount,
+  });
+  await upsertRepoStage(client, payload, "evidence_persistence", "running", { commitSha: headSha });
   await persistAnalysis(client, payload, analyzed, headSha, {
     mode: plan.mode,
     previousSha: repository.lastSyncedSha,
@@ -156,6 +193,10 @@ async function executeRepoSync(
     pathsToDelete: plan.pathsToDelete,
   });
 
+  await upsertRepoStage(client, payload, "evidence_persistence", "completed", {
+    commitSha: headSha,
+    evidenceCount: analyzed.stats.evidenceCount,
+  });
   return {
     analysisRunId: payload.analysisRunId,
     status: "succeeded",
@@ -164,6 +205,65 @@ async function executeRepoSync(
     duplicate: false,
     commitSha: headSha,
   };
+}
+
+async function upsertRepoStage(
+  client: ReturnType<typeof createServiceClient>,
+  payload: RepoSyncPayload,
+  stageId: string,
+  status: "running" | "completed" | "failed" | "skipped",
+  values: {
+    branch?: string;
+    commitSha?: string;
+    reason?: string;
+    processedCount?: number;
+    findingCount?: number;
+    evidenceCount?: number;
+  } = {},
+): Promise<void> {
+  const timestamp = new Date().toISOString();
+  const existing = await client
+    .from("analysis_run_stages")
+    .select("started_at")
+    .eq("analysis_run_id", payload.analysisRunId)
+    .eq("stage_id", stageId)
+    .eq("attempt", 1)
+    .maybeSingle();
+  if (existing.error) {
+    throw new Error(existing.error.message);
+  }
+  const startedAt = status === "running"
+    ? timestamp
+    : existing.data?.started_at ?? timestamp;
+  const completedAt = status === "running" ? null : timestamp;
+  const stats = asJson({
+    ...(values.branch ? { branch: values.branch } : {}),
+    ...(values.commitSha ? { commitSha: values.commitSha } : {}),
+    ...(values.reason ? { reason: values.reason } : {}),
+  });
+  const upserted = await client
+    .from("analysis_run_stages")
+    .upsert(
+      {
+        organization_id: payload.organizationId,
+        project_id: payload.projectId,
+        analysis_run_id: payload.analysisRunId,
+        stage_id: stageId,
+        status,
+        attempt: 1,
+        started_at: startedAt,
+        completed_at: completedAt,
+        processed_count: values.processedCount ?? null,
+        finding_count: values.findingCount ?? null,
+        evidence_count: values.evidenceCount ?? null,
+        error: null,
+        stats,
+      },
+      { onConflict: "analysis_run_id,stage_id,attempt" },
+    );
+  if (upserted.error) {
+    throw new Error(upserted.error.message);
+  }
 }
 
 async function persistAnalysis(

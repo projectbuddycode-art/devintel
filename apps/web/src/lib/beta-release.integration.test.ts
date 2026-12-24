@@ -51,9 +51,8 @@ afterEach(() => {
 });
 
 describe("beta release pipeline", () => {
-  it("never seeds the demo catalog in production", () => {
-    expect(isDemoCatalogEnabled({ NODE_ENV: "production", DEVINTEL_DEMO_CATALOG: "1" })).toBe(false);
-    expect(isDemoCatalogEnabled({ NODE_ENV: "test", DEVINTEL_DEMO_CATALOG: "1" })).toBe(true);
+  it("never seeds a demo catalog", () => {
+    expect(isDemoCatalogEnabled({ NODE_ENV: "production" })).toBe(false);
     expect(isDemoCatalogEnabled({ NODE_ENV: "test" })).toBe(false);
   });
 

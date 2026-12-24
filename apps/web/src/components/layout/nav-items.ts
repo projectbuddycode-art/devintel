@@ -1,8 +1,8 @@
 import { PATHS } from "@/lib/routes";
 import {
   ActivityIcon,
-  BadgeCheckIcon,
   BellIcon,
+  BadgeCheckIcon,
   FolderKanbanIcon,
   LayoutDashboardIcon,
   LineChartIcon,
@@ -40,6 +40,12 @@ export const APP_NAV_GROUPS: AppNavGroup[] = [
     items: [
       { href: PATHS.dashboard, label: "Overview", icon: LayoutDashboardIcon },
       { href: PATHS.projects, label: "Projects", icon: FolderKanbanIcon },
+    ],
+  },
+  {
+    id: "insights",
+    label: "Insights",
+    items: [
       { href: PATHS.findings, label: "Findings", icon: ShieldAlertIcon },
       { href: PATHS.approvals, label: "Approvals", icon: BadgeCheckIcon },
       { href: PATHS.activity, label: "Activity", icon: ActivityIcon },

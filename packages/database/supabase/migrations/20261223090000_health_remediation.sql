@@ -56,10 +56,6 @@ alter table public.findings
   add column if not exists evidence_excerpt text,
   add column if not exists priority integer;
 
-update public.findings set status = 'new' where status = 'open';
-update public.findings set status = 'investigating' where status = 'acknowledged';
-update public.findings set status = 'accepted_risk' where status = 'dismissed';
-
 do $$
 declare
   cname text;
@@ -74,6 +70,10 @@ begin
   end if;
 end
 $$;
+
+update public.findings set status = 'new' where status = 'open';
+update public.findings set status = 'investigating' where status = 'acknowledged';
+update public.findings set status = 'accepted_risk' where status = 'dismissed';
 
 alter table public.findings
   add constraint findings_status_check

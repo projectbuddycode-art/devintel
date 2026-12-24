@@ -32,6 +32,7 @@ describe("intelligenceFromAnalysis", () => {
         createdAt: new Date().toISOString(),
         error: "GitHub API 401",
         mode: null,
+        stages: [],
       }),
     ).toBeNull();
   });

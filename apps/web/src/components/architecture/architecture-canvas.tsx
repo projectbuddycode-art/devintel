@@ -78,6 +78,7 @@ export function ArchitectureCanvas({ projectName, graph }: ArchitectureCanvasPro
           data-testid="architecture-search"
         />
         <select
+          aria-label="Filter architecture evidence"
           className="h-8 rounded-lg border border-border bg-background px-2.5 text-sm"
           value={kind}
           onChange={(event) => setKind(event.target.value as "all" | "file" | "endpoint")}

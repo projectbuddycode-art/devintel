@@ -61,7 +61,7 @@ const FEATURES = [
 
 export function LandingPage({ organizationName, projects }: LandingPageProps) {
   return (
-    <div className="overflow-hidden">
+    <div className="max-w-full overflow-x-hidden">
       <section className="relative isolate overflow-hidden border-b bg-[#f7f9fc]">
         <div className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_70%_45%_at_50%_-10%,oklch(0.92_0.06_252),transparent)]" />
         <div className="mx-auto grid min-h-[680px] max-w-7xl items-center gap-12 px-4 py-16 md:px-8 lg:grid-cols-[0.92fr_1.08fr] lg:py-20">
@@ -70,7 +70,7 @@ export function LandingPage({ organizationName, projects }: LandingPageProps) {
             <ScanSearchIcon className="size-3.5" />
             Software intelligence, grounded in evidence
           </Badge>
-          <h1 className="mt-6 font-heading text-5xl font-semibold leading-[1.02] tracking-tight text-[#0d1b33] text-balance md:text-6xl">
+          <h1 className="mt-6 max-w-full font-heading text-4xl font-semibold leading-[1.02] tracking-tight text-[#0d1b33] text-balance sm:text-5xl md:text-6xl">
             Know what your software actually delivers.
           </h1>
           <p className="mt-6 max-w-xl text-lg leading-8 text-[#526178]">
@@ -79,12 +79,12 @@ export function LandingPage({ organizationName, projects }: LandingPageProps) {
             and what needs attention.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
-            <Link href={PATHS.demo} className={cn(buttonVariants({ size: "lg" }))}>
-              Book a demo
+            <Link href="#platform" className={cn(buttonVariants({ size: "lg" }))}>
+              Explore the platform
               <ArrowRightIcon className="size-4" />
             </Link>
-            <Link href="#platform" className={cn(buttonVariants({ variant: "outline", size: "lg" }))}>
-              Explore the platform
+            <Link href={PATHS.demo} className={cn(buttonVariants({ variant: "outline", size: "lg" }))}>
+              Book a demo
             </Link>
           </div>
           <p className="mt-5 flex items-center gap-2 text-xs text-[#65738a]">
@@ -174,7 +174,7 @@ export function LandingPage({ organizationName, projects }: LandingPageProps) {
         <div className="mx-auto max-w-7xl px-4 py-20 md:px-8 md:py-24">
           <div className="max-w-3xl">
             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#8eb9ff]">How DevIntel works</p>
-            <h2 className="mt-4 font-heading text-4xl font-semibold leading-tight tracking-tight md:text-5xl">
+            <h2 className="mt-4 font-heading text-4xl font-semibold leading-tight tracking-tight text-white md:text-5xl">
               One intelligence layer between business intent and software execution.
             </h2>
             <p className="mt-5 max-w-2xl text-base leading-7 text-[#bac7da]">
@@ -192,7 +192,7 @@ export function LandingPage({ organizationName, projects }: LandingPageProps) {
             ].map(([number, title, detail]) => (
               <article key={number} className="min-h-64 bg-[#101f38] p-7">
                 <span className="font-mono text-xs text-[#8eb9ff]">{number}</span>
-                <h3 className="mt-8 font-heading text-2xl font-semibold">{title}</h3>
+                <h3 className="mt-8 font-heading text-2xl font-semibold text-white">{title}</h3>
                 <p className="mt-4 text-sm leading-7 text-[#bac7da]">{detail}</p>
               </article>
             ))}
@@ -276,7 +276,7 @@ export function LandingPage({ organizationName, projects }: LandingPageProps) {
             </article>
             <article className="rounded-xl bg-[#14284a] p-8 text-white shadow-[0_20px_50px_-35px_rgba(20,43,86,0.55)]">
               <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#8eb9ff]">For CTOs and engineering teams</p>
-              <h2 className="mt-4 font-heading text-3xl font-semibold tracking-tight">
+              <h2 className="mt-4 font-heading text-3xl font-semibold tracking-tight text-white">
                 Keep requirements, evidence and remediation connected.
               </h2>
               <ul className="mt-6 space-y-4 text-sm text-[#c1cddd]">

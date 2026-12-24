@@ -6,6 +6,7 @@ describe("auth guard", () => {
     expect(consolePathRequiresAuth("/dashboard")).toBe(true);
     expect(consolePathRequiresAuth("/projects/abc")).toBe(true);
     expect(consolePathRequiresAuth("/onboarding")).toBe(true);
+    expect(consolePathRequiresAuth("/notifications")).toBe(true);
     expect(consolePathRequiresAuth("/login")).toBe(false);
     expect(consolePathRequiresAuth("/")).toBe(false);
     expect(consolePathRequiresAuth("/api/health")).toBe(false);

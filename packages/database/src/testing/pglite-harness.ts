@@ -11,15 +11,30 @@ export async function readSql(relativePath: string): Promise<string> {
 }
 
 export async function createMigratedDatabase(): Promise<PGlite> {
+  return createDatabase();
+}
+
+export async function createDatabaseBeforeMigration(targetMigration: string): Promise<PGlite> {
+  return createDatabase(targetMigration);
+}
+
+async function createDatabase(stopBeforeMigration?: string): Promise<PGlite> {
   const db = new PGlite();
   await db.exec(await readSql("src/testing/auth-stub.sql"));
 
   const migrationsDir = join(packageRoot, "supabase/migrations");
-  const files = (await readdir(migrationsDir))
-    .filter((file) => file.endsWith(".sql"))
-    .sort();
+  const files = (await readdir(migrationsDir)).filter((file) => file.endsWith(".sql")).sort();
+  let targetMigrationFound = stopBeforeMigration === undefined;
   for (const file of files) {
+    if (file === stopBeforeMigration) {
+      targetMigrationFound = true;
+      break;
+    }
     await execMigration(db, await readSql(`supabase/migrations/${file}`));
+  }
+  if (!targetMigrationFound) {
+    await db.close();
+    throw new Error(`Migration not found: ${stopBeforeMigration}`);
   }
 
   await db.exec(`
