@@ -73,6 +73,21 @@ afterEach(() => {
 });
 
 describe("completeGithubAppSetup", () => {
+  it("accepts a direct setup callback without signed state", async () => {
+    const result = await completeGithubAppSetup({
+      origin: "https://app.example.com",
+      stateValue: null,
+      installationId: "44",
+      setupAction: "install",
+      env,
+      workspace: seedTestCatalog(),
+      client: mockClient(),
+    });
+    expect(result.location).toContain("github=installed");
+    expect(result.location).toContain("/settings");
+    expect(listOrganizationInstallations(LOCAL_ORGANIZATION_ID)).toHaveLength(1);
+  });
+
   it("rejects missing callback parameters", async () => {
     const result = await completeGithubAppSetup({
       origin: "http://localhost:3000",

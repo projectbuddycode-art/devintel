@@ -57,7 +57,63 @@ export async function completeGithubAppSetup(input: {
       location: callbackForState(input.origin, input.stateValue, input.env, "cancelled"),
     };
   }
-  if (!input.stateValue || !input.installationId) {
+  if (!input.stateValue && !input.installationId) {
+    return {
+      kind: "redirect",
+      location: callbackForState(input.origin, input.stateValue, input.env, "invalid-callback"),
+    };
+  }
+
+  if (!input.stateValue) {
+    const workspaceOrgId = input.workspace.organization.id;
+    const client = input.client ?? createGithubAppClient(input.env);
+    try {
+      const installation = await client.getInstallation(input.installationId);
+      if (String(installation.id) !== input.installationId) {
+        return {
+          kind: "redirect",
+          location: githubSetupRedirect(input.origin, "/settings", "invalid-installation"),
+        };
+      }
+      const persisted = persistLocalInstallation({
+        organizationId: workspaceOrgId,
+        installationId: input.installationId,
+        accountLogin: installation.accountLogin,
+        accountType: installation.accountType,
+        repositorySelection: installation.repositorySelection,
+        githubCreatedAt: installation.createdAt,
+      });
+      if (!persisted.ok) {
+        return {
+          kind: "redirect",
+          location: githubSetupRedirect(input.origin, "/settings", "conflict"),
+        };
+      }
+      if (supabaseGithubEnabled()) {
+        await persistGithubInstallation({
+          organizationId: workspaceOrgId,
+          installationId: input.installationId,
+          accountLogin: installation.accountLogin,
+          accountType: installation.accountType,
+          repositorySelection: installation.repositorySelection,
+          githubCreatedAt: installation.createdAt,
+        });
+      }
+      return {
+        kind: "redirect",
+        location: githubSetupRedirect(input.origin, "/settings", "installed"),
+      };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "GitHub installation lookup failed.";
+      logger.error("github.install_lookup_failed", { error: message });
+      return {
+        kind: "redirect",
+        location: githubSetupRedirect(input.origin, "/settings", "install-error"),
+      };
+    }
+  }
+
+  if (!input.installationId) {
     return {
       kind: "redirect",
       location: callbackForState(input.origin, input.stateValue, input.env, "invalid-callback"),
@@ -72,7 +128,10 @@ export async function completeGithubAppSetup(input: {
     };
   }
 
-  const access = assertProjectOrganizationAccess(parsed.state.projectId, parsed.state.organizationId);
+  const project = input.workspace.projects.find((item) => item.id === parsed.state.projectId);
+  const access = project
+    ? assertProjectOrganizationAccess(parsed.state.projectId, parsed.state.organizationId)
+    : { ok: true as const };
   if (!access.ok) {
     logger.warn("github.install_membership_denied", {
       organizationId: parsed.state.organizationId,
